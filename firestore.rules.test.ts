@@ -1,0 +1,97 @@
+/**
+ * Dirty Dozen Security Test Specification for AIRAIN Firestore Rules.
+ * Executed conceptually against emulator or rules unit test harness.
+ */
+export const dirtyDozenPayloads = [
+  {
+    name: '1. Cross-user income read/write',
+    auth: { uid: 'userB', email_verified: true },
+    path: '/users/userA/incomes/inc1',
+    operation: 'create',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '2. Identity spoofing ownerId mismatch',
+    auth: { uid: 'userB', email_verified: true },
+    path: '/users/userB/incomes/inc1',
+    operation: 'create',
+    payload: { ownerId: 'userA', amount: 100000 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '3. Shadow field injection',
+    auth: { uid: 'userA', email_verified: true },
+    path: '/users/userA/incomes/inc1',
+    operation: 'create',
+    payload: { ownerId: 'userA', amount: 100000, isAdmin: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '4. Unverified email write',
+    auth: { uid: 'userA', email_verified: false },
+    path: '/users/userA',
+    operation: 'create',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '5. Invalid path ID poisoning',
+    auth: { uid: 'userA', email_verified: true },
+    path: `/users/userA/incomes/${'x'.repeat(200)}`,
+    operation: 'create',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '6. Client timestamp forgery',
+    auth: { uid: 'userA', email_verified: true },
+    path: '/users/userA/incomes/inc1',
+    operation: 'create',
+    payload: { createdAt: '2020-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '7. Immutable ownerId mutation on update',
+    auth: { uid: 'userA', email_verified: true },
+    path: '/users/userA/incomes/inc1',
+    operation: 'update',
+    payload: { ownerId: 'userB' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '8. Negative income amount',
+    auth: { uid: 'userA', email_verified: true },
+    path: '/users/userA/incomes/inc1',
+    operation: 'create',
+    payload: { amount: -5000 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '9. Invalid envelope enum on expense',
+    auth: { uid: 'userA', email_verified: true },
+    path: '/users/userA/expenses/exp1',
+    operation: 'create',
+    payload: { envelope: 'invalid_bucket' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '10. Orphan subcollection write without parent user doc',
+    auth: { uid: 'userC', email_verified: true },
+    path: '/users/userC/incomes/inc1',
+    operation: 'create',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '11. Oversized string exhaustion',
+    auth: { uid: 'userA', email_verified: true },
+    path: '/users/userA/ideas/idea1',
+    operation: 'create',
+    payload: { title: 'a'.repeat(500) },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '12. Cross-user list query',
+    auth: { uid: 'userB', email_verified: true },
+    path: '/users/userA/incomes',
+    operation: 'list',
+    expected: 'PERMISSION_DENIED',
+  },
+];

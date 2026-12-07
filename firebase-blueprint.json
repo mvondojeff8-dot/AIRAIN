@@ -1,0 +1,254 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil foyer et paramètres de niveau de vie d'un entrepreneur AIRAIN.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "maritalStatus": {
+          "type": "string",
+          "enum": ["celibataire", "marie", "couple_enfants", "parent_solo"]
+        },
+        "childrenCount": {
+          "type": "integer"
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "housingType": {
+          "type": "string",
+          "enum": ["locataire", "proprietaire", "heberge"]
+        },
+        "monthlyFixedCharges": {
+          "type": "object",
+          "description": "Charges mensuelles déclarées en FCFA par catégorie essentielle."
+        },
+        "customSources": {
+          "type": "array",
+          "description": "Sources de revenus personnalisées de l'utilisateur."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "maritalStatus",
+        "childrenCount",
+        "city",
+        "housingType",
+        "monthlyFixedCharges",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IncomeEntry": {
+      "title": "IncomeEntry",
+      "description": "Entrée de revenu brut en FCFA et répartition déterministe dans les 5 enveloppes.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amount": {
+          "type": "integer"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "allocation": {
+          "type": "object",
+          "description": "Montants alloués (dime, essentielles, epargne, investissement, loisirs)."
+        },
+        "envelopeStatuses": {
+          "type": "object",
+          "description": "État d'exécution par enveloppe (en_attente ou effectue)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "amount",
+        "date",
+        "source",
+        "allocation",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExpenseEntry": {
+      "title": "ExpenseEntry",
+      "description": "Dépense réelle facultative rattachée à une des 5 enveloppes.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amount": {
+          "type": "integer"
+        },
+        "envelope": {
+          "type": "string",
+          "enum": ["dime", "essentielles", "epargne", "investissement", "loisirs"]
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "amount",
+        "envelope",
+        "date",
+        "label",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GrowthIdea": {
+      "title": "GrowthIdea",
+      "description": "Idée de multiplication des revenus, plan d'action structuré et suivi de déploiement.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "stage": {
+          "type": "string",
+          "enum": ["idee", "preparation", "lancement", "actif"]
+        },
+        "estimatedCapital": {
+          "type": "integer"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "advice": {
+          "type": "array"
+        },
+        "learningPlan": {
+          "type": "array"
+        },
+        "launchPlan": {
+          "type": "array"
+        },
+        "trainingLinks": {
+          "type": "array"
+        },
+        "searchSuggestions": {
+          "type": "array"
+        },
+        "checklist": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "domain",
+        "stage",
+        "estimatedCapital",
+        "checklist",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Document profil propriétaire et situation du foyer."
+    },
+    "/users/{userId}/incomes/{incomeId}": {
+      "schema": { "$ref": "#/entities/IncomeEntry" },
+      "description": "Entrées de revenus bruts de l'utilisateur et répartitions figées."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseEntry" },
+      "description": "Dépenses réelles facultatives par enveloppe."
+    },
+    "/users/{userId}/ideas/{ideaId}": {
+      "schema": { "$ref": "#/entities/GrowthIdea" },
+      "description": "Carnet d'idées de revenus et suivi du déploiement."
+    }
+  }
+}

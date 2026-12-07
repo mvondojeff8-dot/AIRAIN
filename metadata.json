@@ -1,0 +1,6 @@
+{
+  "name": "AIRAIN",
+  "description": "AIRAIN — Application mobile de finances personnelles et croissance entrepreneuriale au Cameroun (FCFA) : répartition automatique, niveau de vie et multiplication des revenus.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

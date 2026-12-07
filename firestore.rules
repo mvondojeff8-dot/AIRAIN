@@ -1,0 +1,311 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidEnvelope(env) {
+      return env in ['dime', 'essentielles', 'epargne', 'investissement', 'loisirs'];
+    }
+
+    function isValidAllocation(alloc) {
+      return alloc is map
+        && alloc.keys().hasAll(['dime', 'essentielles', 'epargne', 'investissement', 'loisirs'])
+        && alloc.keys().hasOnly(['dime', 'essentielles', 'epargne', 'investissement', 'loisirs'])
+        && alloc.dime is int && alloc.dime >= 0
+        && alloc.essentielles is int && alloc.essentielles >= 0
+        && alloc.epargne is int && alloc.epargne >= 0
+        && alloc.investissement is int && alloc.investissement >= 0
+        && alloc.loisirs is int && alloc.loisirs >= 0;
+    }
+
+    function isValidEnvelopeStatus(s) {
+      return s in ['en_attente', 'effectue'];
+    }
+
+    function isValidEnvelopeStatuses(st) {
+      return st is map
+        && st.keys().hasAll(['dime', 'essentielles', 'epargne', 'investissement', 'loisirs'])
+        && st.keys().hasOnly(['dime', 'essentielles', 'epargne', 'investissement', 'loisirs'])
+        && isValidEnvelopeStatus(st.dime)
+        && isValidEnvelopeStatus(st.essentielles)
+        && isValidEnvelopeStatus(st.epargne)
+        && isValidEnvelopeStatus(st.investissement)
+        && isValidEnvelopeStatus(st.loisirs);
+    }
+
+    function isValidChargesMap(m) {
+      return m is map
+        && m.keys().hasAll(['logement', 'alimentation', 'transport', 'sante', 'scolarite', 'garde', 'factures', 'impots'])
+        && m.keys().hasOnly(['logement', 'alimentation', 'transport', 'sante', 'scolarite', 'garde', 'factures', 'impots'])
+        && m.logement is int && m.logement >= 0
+        && m.alimentation is int && m.alimentation >= 0
+        && m.transport is int && m.transport >= 0
+        && m.sante is int && m.sante >= 0
+        && m.scolarite is int && m.scolarite >= 0
+        && m.garde is int && m.garde >= 0
+        && m.factures is int && m.factures >= 0
+        && m.impots is int && m.impots >= 0;
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 500));
+    }
+
+    function isValidChecklistArray(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (
+          arr.size() == 0 || (
+            arr[0] is map
+            && arr[0].keys().hasAll(['id', 'label', 'done'])
+            && arr[0].keys().hasOnly(['id', 'label', 'done'])
+            && arr[0].id is string && arr[0].id.size() <= 64
+            && arr[0].label is string && arr[0].label.size() <= 240
+            && arr[0].done is bool
+          )
+        );
+    }
+
+    function isValidTrainingLinksArray(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (
+          arr.size() == 0 || (
+            arr[0] is map
+            && arr[0].keys().hasAll(['title', 'url', 'isPaid'])
+            && arr[0].keys().hasOnly(['title', 'url', 'isPaid', 'sourceDate'])
+            && arr[0].title is string && arr[0].title.size() <= 200
+            && arr[0].url is string && arr[0].url.size() <= 500
+            && arr[0].isPaid is bool
+            && (!('sourceDate' in arr[0]) || (arr[0].sourceDate is string && arr[0].sourceDate.size() <= 120))
+          )
+        );
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'maritalStatus', 'childrenCount', 'city',
+          'housingType', 'monthlyFixedCharges', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'maritalStatus', 'childrenCount', 'city',
+          'housingType', 'monthlyFixedCharges', 'customSources', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100))
+        && data.maritalStatus in ['celibataire', 'marie', 'couple_enfants', 'parent_solo']
+        && data.childrenCount is int && data.childrenCount >= 0 && data.childrenCount <= 30
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 80
+        && data.housingType in ['locataire', 'proprietaire', 'heberge']
+        && isValidChargesMap(data.monthlyFixedCharges)
+        && (!('customSources' in data) || isValidStringArray(data.customSources, 50))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIncomeEntry(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'amount', 'date', 'source', 'allocation', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'amount', 'date', 'source', 'note', 'allocation', 'envelopeStatuses', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.amount is int && data.amount > 0 && data.amount <= 10000000000
+        && isValidDateStr(data.date)
+        && data.source is string && data.source.size() >= 1 && data.source.size() <= 100
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && isValidAllocation(data.allocation)
+        && (!('envelopeStatuses' in data) || isValidEnvelopeStatuses(data.envelopeStatuses))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpenseEntry(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'amount', 'envelope', 'date', 'label', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'amount', 'envelope', 'date', 'label', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.amount is int && data.amount > 0 && data.amount <= 10000000000
+        && isValidEnvelope(data.envelope)
+        && isValidDateStr(data.date)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGrowthIdea(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'domain', 'stage', 'estimatedCapital', 'checklist', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'domain', 'stage', 'estimatedCapital', 'notes',
+          'advice', 'learningPlan', 'launchPlan', 'trainingLinks', 'searchSuggestions',
+          'checklist', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.domain is string && data.domain.size() >= 1 && data.domain.size() <= 80
+        && data.stage in ['idee', 'preparation', 'lancement', 'actif']
+        && data.estimatedCapital is int && data.estimatedCapital >= 0 && data.estimatedCapital <= 10000000000
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 800))
+        && (!('advice' in data) || isValidStringArray(data.advice, 12))
+        && (!('learningPlan' in data) || isValidStringArray(data.learningPlan, 12))
+        && (!('launchPlan' in data) || isValidStringArray(data.launchPlan, 12))
+        && (!('trainingLinks' in data) || isValidTrainingLinksArray(data.trainingLinks, 12))
+        && (!('searchSuggestions' in data) || isValidStringArray(data.searchSuggestions, 12))
+        && isValidChecklistArray(data.checklist, 30)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'maritalStatus', 'childrenCount', 'city',
+          'housingType', 'monthlyFixedCharges', 'customSources', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isVerifiedUser() && isOwner(userId);
+
+      match /incomes/{incomeId} {
+        allow get: if isValidId(userId) && isValidId(incomeId) && isOwner(userId) && hasParentUser(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(incomeId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidIncomeEntry(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId)
+          && isValidId(incomeId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidIncomeEntry(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'amount', 'date', 'source', 'note', 'allocation', 'envelopeStatuses', 'updatedAt'
+          ])
+          && hasParentUser(userId);
+        allow delete: if isValidId(userId) && isValidId(incomeId) && isVerifiedUser() && isOwner(userId) && hasParentUser(userId);
+      }
+
+      match /expenses/{expenseId} {
+        allow get: if isValidId(userId) && isValidId(expenseId) && isOwner(userId) && hasParentUser(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(expenseId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidExpenseEntry(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId)
+          && isValidId(expenseId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidExpenseEntry(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'amount', 'envelope', 'date', 'label', 'updatedAt'
+          ])
+          && hasParentUser(userId);
+        allow delete: if isValidId(userId) && isValidId(expenseId) && isVerifiedUser() && isOwner(userId) && hasParentUser(userId);
+      }
+
+      match /ideas/{ideaId} {
+        allow get: if isValidId(userId) && isValidId(ideaId) && isOwner(userId) && hasParentUser(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(ideaId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidGrowthIdea(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId)
+          && isValidId(ideaId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidGrowthIdea(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'domain', 'stage', 'estimatedCapital', 'notes',
+            'advice', 'learningPlan', 'launchPlan', 'trainingLinks',
+            'searchSuggestions', 'checklist', 'updatedAt'
+          ])
+          && hasParentUser(userId);
+        allow delete: if isValidId(userId) && isValidId(ideaId) && isVerifiedUser() && isOwner(userId) && hasParentUser(userId);
+      }
+    }
+  }
+}
