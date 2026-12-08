@@ -7,7 +7,12 @@ import {
   Sparkles,
   TrendingUp,
 } from 'lucide-react';
-import { formatFCFA, sumMonthlyCharges } from '../lib/allocation';
+import {
+  formatFCFA,
+  formatPercentFr,
+  getActivePlanDetails,
+  sumMonthlyCharges,
+} from '../lib/allocation';
 import {
   HousingType,
   IncomeEntry,
@@ -49,6 +54,13 @@ export const LivingStandardView: React.FC<LivingStandardViewProps> = ({
     [profile.monthlyFixedCharges],
   );
 
+  const activePlan = useMemo(
+    () => getActivePlanDetails(profile.allocationPlan),
+    [profile.allocationPlan],
+  );
+  const essentialRatio = activePlan.essentialGrossRatio;
+  const essentialPercentLabel = formatPercentFr(Math.round(essentialRatio * 1000) / 10);
+
   // Calcul honnête de la moyenne mensuelle à partir des entrées saisies
   const incomeMetrics = useMemo(() => {
     const total = incomes.reduce((acc, i) => acc + i.amount, 0);
@@ -56,24 +68,24 @@ export const LivingStandardView: React.FC<LivingStandardViewProps> = ({
       return {
         activeMonths: 0,
         averageMonthlyGross: 0,
-        essential32Monthly: 0,
+        essentialMonthly: 0,
       };
     }
     const distinctMonths = new Set(incomes.map((i) => i.date.slice(0, 7)));
     const activeMonths = Math.max(1, distinctMonths.size);
     const averageMonthlyGross = Math.round(total / activeMonths);
-    const essential32Monthly = Math.round(averageMonthlyGross * 0.32);
-    return { activeMonths, averageMonthlyGross, essential32Monthly };
-  }, [incomes]);
+    const essentialMonthly = Math.round(averageMonthlyGross * essentialRatio);
+    return { activeMonths, averageMonthlyGross, essentialMonthly };
+  }, [incomes, essentialRatio]);
 
-  // Dans la règle 20% brut puis 40% du reste -> 32% du brut finance les essentielles
+  // Selon la phase active, essentialRatio du brut finance les dépenses essentielles
   const requiredMonthlyGross = useMemo(
-    () => (declaredTotalMonthly > 0 ? Math.ceil(declaredTotalMonthly / 0.32) : 0),
-    [declaredTotalMonthly],
+    () => (declaredTotalMonthly > 0 ? Math.ceil(declaredTotalMonthly / essentialRatio) : 0),
+    [declaredTotalMonthly, essentialRatio],
   );
 
   const growthGapMonthly = Math.max(0, requiredMonthlyGross - incomeMetrics.averageMonthlyGross);
-  const essentialDeficitMonthly = Math.max(0, declaredTotalMonthly - incomeMetrics.essential32Monthly);
+  const essentialDeficitMonthly = Math.max(0, declaredTotalMonthly - incomeMetrics.essentialMonthly);
   const weeklyGrossTarget = Math.ceil(requiredMonthlyGross / 4.33);
 
   const handleChargeChange = (key: keyof MonthlyFixedCharges, raw: string) => {
@@ -102,7 +114,9 @@ export const LivingStandardView: React.FC<LivingStandardViewProps> = ({
           monthlyFixedCharges: profile.monthlyFixedCharges,
           declaredTotalMonthly,
           averageMonthlyIncome: incomeMetrics.averageMonthlyGross,
-          essentialAllocation32: incomeMetrics.essential32Monthly,
+          essentialAllocation32: incomeMetrics.essentialMonthly,
+          essentialGrossPercent: Math.round(essentialRatio * 1000) / 10,
+          activePlanLabel: `${activePlan.label} (${activePlan.formulaSummary})`,
           growthGapMonthly,
           requiredMonthlyGross,
         }),
@@ -142,7 +156,7 @@ export const LivingStandardView: React.FC<LivingStandardViewProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-[#5A6058]">
-                Cap de croissance · Couverture à 32 % du revenu brut
+                Cap de croissance · Couverture à {essentialPercentLabel} % du revenu brut ({activePlan.label})
               </p>
               <h1 className="text-2xl sm:text-3xl font-bold text-[#171B18] mt-1">
                 {growthGapMonthly > 0
@@ -180,7 +194,7 @@ export const LivingStandardView: React.FC<LivingStandardViewProps> = ({
 
           {declaredTotalMonthly > 0 && (
             <p className="text-xs text-[#5A6058] leading-relaxed">
-              Pour financer <span className="font-mono font-semibold text-[#171B18]">{formatFCFA(declaredTotalMonthly)}</span> de charges essentielles tout en prélevant vos 20 % de dîmes et en préservant votre épargne (16 %), investissement (16 %) et loisirs (16 %), votre activité doit générer environ{' '}
+              Pour financer <span className="font-mono font-semibold text-[#171B18]">{formatFCFA(declaredTotalMonthly)}</span> de charges essentielles tout en prélevant vos {activePlan.dimePercent} % de dîmes et en préservant votre épargne ({formatPercentFr(activePlan.envelopes[2].grossPercent)} %), investissement ({formatPercentFr(activePlan.envelopes[3].grossPercent)} %) et plaisir-dons ({formatPercentFr(activePlan.envelopes[4].grossPercent)} %), votre activité doit générer environ{' '}
               <span className="font-mono font-semibold text-[#0E5F44]">{formatFCFA(weeklyGrossTarget)} / semaine</span>.
               {essentialDeficitMonthly > 0 && (
                 <> Écart actuel sur l’enveloppe essentielles : <span className="font-mono font-semibold text-[#B45309]">{formatFCFA(essentialDeficitMonthly)} / mois</span>.</>

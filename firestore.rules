@@ -117,6 +117,15 @@ service cloud.firestore {
         );
     }
 
+    function isValidAllocationPlan(plan) {
+      return plan is map
+        && plan.keys().hasAll(['mode', 'recoveryStartDate', 'phaseSelection'])
+        && plan.keys().hasOnly(['mode', 'recoveryStartDate', 'phaseSelection'])
+        && plan.mode in ['recovery', 'standard']
+        && isValidDateStr(plan.recoveryStartDate)
+        && plan.phaseSelection in ['auto', 'phase_1', 'phase_2', 'phase_3', 'phase_4'];
+    }
+
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'maritalStatus', 'childrenCount', 'city',
@@ -124,7 +133,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'displayName', 'maritalStatus', 'childrenCount', 'city',
-          'housingType', 'monthlyFixedCharges', 'customSources', 'createdAt', 'updatedAt'
+          'housingType', 'monthlyFixedCharges', 'customSources', 'allocationPlan', 'createdAt', 'updatedAt'
         ])
         && data.ownerId == request.auth.uid
         && data.ownerId == userId
@@ -135,6 +144,7 @@ service cloud.firestore {
         && data.housingType in ['locataire', 'proprietaire', 'heberge']
         && isValidChargesMap(data.monthlyFixedCharges)
         && (!('customSources' in data) || isValidStringArray(data.customSources, 50))
+        && (!('allocationPlan' in data) || isValidAllocationPlan(data.allocationPlan))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -223,7 +233,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'displayName', 'maritalStatus', 'childrenCount', 'city',
-          'housingType', 'monthlyFixedCharges', 'customSources', 'updatedAt'
+          'housingType', 'monthlyFixedCharges', 'customSources', 'allocationPlan', 'updatedAt'
         ]);
       allow delete: if isValidId(userId) && isVerifiedUser() && isOwner(userId);
 

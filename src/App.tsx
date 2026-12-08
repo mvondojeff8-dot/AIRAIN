@@ -10,7 +10,13 @@ import { LoginPage } from './components/LoginPage';
 import { MatthieuChatbot } from './components/MatthieuChatbot';
 import { ReportsView } from './components/ReportsView';
 import { StorageModal } from './components/StorageModal';
-import { calculateAllocation, createDefaultEnvelopeStatuses, getIncomeEnvelopeStatus } from './lib/allocation';
+import {
+  calculateAllocation,
+  createDefaultEnvelopeStatuses,
+  getDefaultAllocationPlan,
+  getIncomeEnvelopeStatus,
+  getLocalTodayIso,
+} from './lib/allocation';
 import {
   auth,
   signInWithGoogle,
@@ -31,6 +37,7 @@ import {
 } from './lib/storage';
 import {
   AirainState,
+  AllocationPlanConfig,
   EnvelopeExecutionStatus,
   EnvelopeKey,
   ExpenseEntry,
@@ -167,7 +174,7 @@ export default function App() {
       date: payload.date,
       source: payload.source,
       note: payload.note,
-      allocation: calculateAllocation(payload.amount),
+      allocation: calculateAllocation(payload.amount, state.profile.allocationPlan, getLocalTodayIso()),
       envelopeStatuses: createDefaultEnvelopeStatuses(),
       createdAtIso: new Date().toISOString(),
     };
@@ -301,6 +308,13 @@ export default function App() {
         setSyncError(err instanceof Error ? err.message : 'Erreur sync profil.'),
       );
     }
+  };
+
+  const handleUpdateAllocationPlan = (nextPlan: AllocationPlanConfig) => {
+    handleUpdateProfile({
+      ...state.profile,
+      allocationPlan: nextPlan,
+    });
   };
 
   const handleAddCustomSource = (rawLabel: string) => {
@@ -493,6 +507,8 @@ export default function App() {
               incomes={state.incomes}
               expenses={state.expenses}
               customSources={state.profile.customSources}
+              allocationPlan={state.profile.allocationPlan ?? getDefaultAllocationPlan()}
+              onUpdateAllocationPlan={handleUpdateAllocationPlan}
               onAddIncome={handleAddIncome}
               onDeleteIncome={handleDeleteIncome}
               onAddExpense={handleAddExpense}
@@ -526,6 +542,7 @@ export default function App() {
               incomes={state.incomes}
               expenses={state.expenses}
               customSources={state.profile.customSources}
+              allocationPlan={state.profile.allocationPlan}
               onAddCustomSource={handleAddCustomSource}
               onRemoveCustomSource={handleRemoveCustomSource}
             />

@@ -67,6 +67,16 @@ export interface LivingAnalysisResult {
   generatedAt: string;
 }
 
+export type AllocationPlanMode = 'recovery' | 'standard';
+export type RecoveryPhaseId = 'phase_1' | 'phase_2' | 'phase_3' | 'phase_4';
+export type RecoveryPhaseSelection = 'auto' | RecoveryPhaseId;
+
+export interface AllocationPlanConfig {
+  mode: AllocationPlanMode;
+  recoveryStartDate: string; // YYYY-MM-DD
+  phaseSelection: RecoveryPhaseSelection;
+}
+
 export interface LivingProfile {
   maritalStatus: MaritalStatus;
   childrenCount: number;
@@ -74,6 +84,7 @@ export interface LivingProfile {
   housingType: HousingType;
   monthlyFixedCharges: MonthlyFixedCharges;
   customSources?: string[];
+  allocationPlan?: AllocationPlanConfig;
   lastAnalysis?: LivingAnalysisResult | null;
 }
 

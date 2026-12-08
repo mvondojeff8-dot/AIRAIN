@@ -75,23 +75,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </blockquote>
             </div>
 
-            {/* Règle chiffrée de contrôle — transparence immédiate */}
+            {/* Règle chiffrée du Plan de redressement — transparence immédiate */}
             <div className="bg-white border border-[#E5DEC9] rounded-2xl p-5 space-y-3.5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-sm font-bold text-[#171B18]">
-                  Exemple vérifié pour une entrée de 100 000 FCFA
+                  Plan de redressement · Exemple sur 100 000 FCFA (Phase 1)
                 </h2>
                 <span className="text-xs font-mono text-[#5A6058] tabular-nums">
-                  20 % brut puis 40 / 20 / 20 / 20
+                  10 % dîme puis 70 / 20 / 5 / 5 → 40 / 20 / 20 / 20
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                 {[
-                  { label: 'Dîmes (20 %)', amount: '20 000 F', accent: 'text-[#9C6B21] bg-[#F9F3E6] border-[#9C6B21]/25' },
-                  { label: 'Essentielles', amount: '32 000 F', accent: 'text-[#171B18] bg-[#FAF7F0] border-[#E5DEC9]' },
-                  { label: 'Épargne', amount: '16 000 F', accent: 'text-[#0E5F44] bg-[#EDF5F1] border-[#0E5F44]/20' },
-                  { label: 'Invest.', amount: '16 000 F', accent: 'text-[#0E5F44] bg-[#EDF5F1] border-[#0E5F44]/20' },
-                  { label: 'Loisirs & Dons', amount: '16 000 F', accent: 'text-[#754D12] bg-[#FAF7F0] border-[#E5DEC9]' },
+                  { label: 'Dîmes (10 %)', amount: '10 000 F', accent: 'text-[#9C6B21] bg-[#F9F3E6] border-[#9C6B21]/25' },
+                  { label: 'Dépenses', amount: '63 000 F', accent: 'text-[#171B18] bg-[#FAF7F0] border-[#E5DEC9]' },
+                  { label: 'Épargne', amount: '18 000 F', accent: 'text-[#0E5F44] bg-[#EDF5F1] border-[#0E5F44]/20' },
+                  { label: 'Invest.', amount: '4 500 F', accent: 'text-[#0E5F44] bg-[#EDF5F1] border-[#0E5F44]/20' },
+                  { label: 'Plaisir & Dons', amount: '4 500 F', accent: 'text-[#754D12] bg-[#FAF7F0] border-[#E5DEC9]' },
                 ].map((cell) => (
                   <div key={cell.label} className={`rounded-xl border px-3 py-2.5 ${cell.accent}`}>
                     <div className="text-[11px] font-medium truncate opacity-85">{cell.label}</div>

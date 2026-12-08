@@ -38,6 +38,10 @@
           "type": "array",
           "description": "Sources de revenus personnalisées de l'utilisateur."
         },
+        "allocationPlan": {
+          "type": "object",
+          "description": "Configuration du plan de redressement (mode, recoveryStartDate, phaseSelection)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

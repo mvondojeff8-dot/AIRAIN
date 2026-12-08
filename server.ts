@@ -534,6 +534,8 @@ async function startServer() {
       declaredTotalMonthly,
       averageMonthlyIncome,
       essentialAllocation32,
+      essentialGrossPercent,
+      activePlanLabel,
       growthGapMonthly,
       requiredMonthlyGross,
     } = req.body ?? {};
@@ -543,14 +545,24 @@ async function startServer() {
       return;
     }
 
+    const effectiveEssentialPct =
+      typeof essentialGrossPercent === 'number' && essentialGrossPercent > 0
+        ? essentialGrossPercent
+        : 32;
+    const planLabelStr =
+      typeof activePlanLabel === 'string' && activePlanLabel.trim()
+        ? activePlanLabel.trim()
+        : 'Modèle Classique AIRAIN';
+
     const prompt = `Tu es l'assistant analytique d'AIRAIN, une application chrétienne de finances personnelles et de croissance pour entrepreneurs au Cameroun (devise FCFA).
 RÈGLES IMPÉRATIVES D'HONNÊTETÉ :
 1. Tu n'es PAS un conseiller financier. Ne promets aucun rendement, ne recommande aucun placement financier précis (actions, crypto, titres, produits bancaires spécifiques).
 2. N'INVENTE AUCUN CHIFFRE DE RÉFÉRENCE, AUCUNE STATISTIQUE EXTERNE, AUCUNE SOURCE ET AUCUNE DATE.
 3. Comme aucun outil de recherche web n'est branché, laisse impérativement "reperesSources": [] (liste vide) et appuie-toi exclusivement sur les chiffres réels saisis par l'utilisateur.
-4. Posture de croissance (et non simple constatation) : l'objectif est d'aider l'entrepreneur à combler son déficit mensuel de ${Number(growthGapMonthly || 0).toLocaleString('fr-FR')} FCFA (ou à consolider son excédent) pour atteindre au moins ${Number(requiredMonthlyGross || 0).toLocaleString('fr-FR')} FCFA/mois d'entrées brutes afin que les 32 % dédiés aux dépenses essentielles couvrent intégralement ses charges normales.
+4. Posture de croissance (et non simple constatation) : l'objectif est d'aider l'entrepreneur à combler son déficit mensuel de ${Number(growthGapMonthly || 0).toLocaleString('fr-FR')} FCFA (ou à consolider son excédent) pour atteindre au moins ${Number(requiredMonthlyGross || 0).toLocaleString('fr-FR')} FCFA/mois d'entrées brutes afin que les ${effectiveEssentialPct} % dédiés aux dépenses essentielles dans le cadre de son plan actif (${planLabelStr}) couvrent intégralement ses charges normales.
 
 DONNÉES DE L'UTILISATEUR :
+- Plan budgétaire actif : ${planLabelStr}
 - Statut matrimonial : ${String(maritalStatus)}
 - Enfants à charge : ${Number(childrenCount)}
 - Ville au Cameroun : ${String(city)}
@@ -558,7 +570,7 @@ DONNÉES DE L'UTILISATEUR :
 - Charges essentielles mensuelles déclarées (détail FCFA) : ${JSON.stringify(monthlyFixedCharges)}
 - Total charges essentielles déclarées : ${Number(declaredTotalMonthly).toLocaleString('fr-FR')} FCFA / mois
 - Moyenne mensuelle des entrées brutes saisies : ${Number(averageMonthlyIncome || 0).toLocaleString('fr-FR')} FCFA / mois
-- Enveloppe "Dépenses essentielles" actuelle (32 % du brut) : ${Number(essentialAllocation32 || 0).toLocaleString('fr-FR')} FCFA / mois
+- Enveloppe "Dépenses essentielles" actuelle (${effectiveEssentialPct} % du brut) : ${Number(essentialAllocation32 || 0).toLocaleString('fr-FR')} FCFA / mois
 
 Réponds STRICTEMENT en JSON valide (sans texte hors du bloc JSON) avec la structure exacte suivante :
 {
@@ -746,16 +758,19 @@ IDENTITÉ & POSTURE :
 - Tu t'exprimes en français clair, chaleureux, concis et structuré (évite les pavés trop longs : privilégie des phrases nettes et des listes courtes).
 - Tu peux citer des versets bibliques pertinents sur l'intendance (ex : Proverbes 3:9, Luc 16:10, Luc 14:28, Proverbes 21:5) lorsque cela éclaire la décision, sans jamais faire de promesse de prospérité magique.
 
-RÈGLES DE CALCUL AIRAIN (EXACTES) :
-- Sur toute entrée brute R :
-  1. Dîmes (Prémices) = 20 % de R, prélevés en premier (échéance : le dimanche suivant l'entrée ; si non exécutée après ce dimanche, elle passe "En retard").
-  2. Reste = 80 % de R, réparti en :
-     - Dépenses essentielles : 40 % du reste (= 32 % de R)
-     - Épargne : 20 % du reste (= 16 % de R)
-     - Investissement : 20 % du reste (= 16 % de R)
-     - Loisirs, dons et vacances : 20 % du reste (= 16 % de R)
-- Exemple de référence : 100 000 F -> 20 000 / 32 000 / 16 000 / 16 000 / 16 000.
-- Objectif brut mensuel minimum pour couvrir les charges essentielles C : C / 0,32.
+RÈGLES DE CALCUL AIRAIN (EXACTES — UTILISE TOUJOURS LE PLAN ACTIF DE L'UTILISATEUR) :
+A) Plan de redressement progressif (recommandé pour assainir et redresser ses finances) :
+   - La dîme revient à 10 % du revenu brut : elle ne se négocie pas et est prélevée en premier (échéance : le dimanche suivant l'entrée ; si non exécutée après ce dimanche, elle passe "En retard").
+   - Les 90 % restants évoluent progressivement sur 4 phases :
+     * Phase 1 — Poser les premières pierres (mois 1 à 6) : Dépenses 70 % / Épargne 20 % / Investissement 5 % / Plaisir-Dons 5 % (sur 100 000 F : 10 000 / 63 000 / 18 000 / 4 500 / 4 500).
+     * Phase 2 — Resserrer et Progresser (mois 7 à 18) : Dépenses 60 % / Épargne 20 % / Investissement 10 % / Plaisir-Dons 10 % (sur 100 000 F : 10 000 / 54 000 / 18 000 / 9 000 / 9 000).
+     * Phase 3 — Accélérer la bascule (mois 19 à 36) : Dépenses 50 % / Épargne 20 % / Investissement 15 % / Plaisir-Dons 15 % (sur 100 000 F : 10 000 / 45 000 / 18 000 / 13 500 / 13 500).
+     * Phase 4 — Le modèle complet est vécu (à partir du mois 37) : Dépenses 40 % / Épargne 20 % / Investissement 20 % / Plaisir-Dons 20 % (sur 100 000 F : 10 000 / 36 000 / 18 000 / 18 000 / 18 000).
+
+B) Modèle Classique AIRAIN (optionnel si sélectionné par l'utilisateur) :
+   - Dîmes = 20 % du brut, reste (80 %) réparti en 40 % Essentielles / 20 % Épargne / 20 % Investissement / 20 % Loisirs-Dons (sur 100 000 F : 20 000 / 32 000 / 16 000 / 16 000 / 16 000).
+
+- Objectif brut mensuel minimum pour couvrir les charges essentielles C : C / (partEssentiellesSurBrutPourcent / 100).
 
 LIMITES STRICTES D'HONNÊTETÉ :
 - Tu n'es PAS un conseiller financier réglementé. Ne garantis JAMAIS aucun rendement, ne recommande aucun placement précis (actions, crypto, titres ou produits financiers spécifiques).

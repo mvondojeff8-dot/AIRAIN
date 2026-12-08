@@ -13,22 +13,32 @@ import {
 } from 'lucide-react';
 import {
   calculateAllocation,
-  ENVELOPES,
   formatFCFA,
+  formatPercentFr,
   formatShortFCFA,
+  getActivePlanDetails,
   getFollowingSundayIso,
   getIncomeEnvelopeStatus,
   getLocalTodayIso,
   isTitheOverdue,
   summarizeEnvelopes,
 } from '../lib/allocation';
-import { EnvelopeExecutionStatus, EnvelopeKey, ExpenseEntry, IncomeEntry } from '../lib/types';
+import {
+  AllocationPlanConfig,
+  EnvelopeExecutionStatus,
+  EnvelopeKey,
+  ExpenseEntry,
+  IncomeEntry,
+} from '../lib/types';
 import { IncomeSourcesPanel } from './IncomeSourcesPanel';
+import { RecoveryPlanCard } from './RecoveryPlanCard';
 
 interface AllocationViewProps {
   incomes: IncomeEntry[];
   expenses: ExpenseEntry[];
   customSources?: string[];
+  allocationPlan: AllocationPlanConfig;
+  onUpdateAllocationPlan: (nextPlan: AllocationPlanConfig) => void;
   onAddIncome: (payload: { amount: number; date: string; source: string; note?: string }) => void;
   onDeleteIncome: (id: string) => void;
   onAddExpense: (payload: { amount: number; envelope: EnvelopeKey; date: string; label: string }) => void;
@@ -46,6 +56,8 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
   incomes,
   expenses,
   customSources = [],
+  allocationPlan,
+  onUpdateAllocationPlan,
   onAddIncome,
   onDeleteIncome,
   onAddExpense,
@@ -56,6 +68,11 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
   onRemoveCustomSource,
 }) => {
   const today = getLocalTodayIso();
+  const activePlan = useMemo(
+    () => getActivePlanDetails(allocationPlan, today),
+    [allocationPlan, today],
+  );
+  const planEnvelopes = activePlan.envelopes;
 
   // Saisie express revenu (<10s)
   const [drawerMode, setDrawerMode] = useState<'none' | 'income' | 'expense'>('none');
@@ -94,8 +111,12 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
 
   const parsedIncomeAmount = Math.max(0, parseInt(incomeAmountRaw.replace(/\D/g, ''), 10) || 0);
   const previewAllocation = useMemo(
-    () => calculateAllocation(parsedIncomeAmount),
-    [parsedIncomeAmount],
+    () => calculateAllocation(parsedIncomeAmount, allocationPlan, today),
+    [parsedIncomeAmount, allocationPlan, today],
+  );
+  const controlSampleAllocation = useMemo(
+    () => calculateAllocation(100000, allocationPlan, today),
+    [allocationPlan, today],
   );
 
   const envelopeSummary = useMemo(
@@ -112,8 +133,8 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
     [expenses],
   );
   const overspentEnvelopes = useMemo(
-    () => ENVELOPES.filter((env) => envelopeSummary[env.key].isOverspent),
-    [envelopeSummary],
+    () => planEnvelopes.filter((env) => envelopeSummary[env.key].isOverspent),
+    [planEnvelopes, envelopeSummary],
   );
 
   const overdueTithes = envelopeSummary.dime.overdueCount;
@@ -163,7 +184,7 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
 
     if (journalFilter !== 'revenus' && !selectedSourceKey) {
       for (const exp of expenses) {
-        const meta = ENVELOPES.find((e) => e.key === exp.envelope);
+        const meta = planEnvelopes.find((e) => e.key === exp.envelope);
         items.push({
           kind: 'expense',
           id: exp.id,
@@ -181,7 +202,7 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
       if (dateCmp !== 0) return dateCmp;
       return b.createdAtIso.localeCompare(a.createdAtIso);
     });
-  }, [incomes, expenses, journalFilter, selectedSourceKey]);
+  }, [incomes, expenses, journalFilter, selectedSourceKey, planEnvelopes]);
 
   const showToast = (msg: string) => {
     setFeedbackMsg(msg);
@@ -226,7 +247,7 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
         <div className="lg:col-span-7 bg-white border border-[#E5DEC9] rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5">
           <div className="space-y-1">
             <p className="text-xs font-medium text-[#5A6058]">
-              Total des entrées réparties · Formule 20 % brut puis 40 / 20 / 20 / 20
+              Total des entrées réparties · {activePlan.label} ({activePlan.formulaSummary})
             </p>
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#171B18] font-mono tabular-nums">
               {formatFCFA(totalGross)}
@@ -308,16 +329,12 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
                 Aucune dîme en retard et aucun dépassement. Exemple de contrôle pour <span className="font-mono font-semibold text-[#171B18]">100 000 F</span> :
               </p>
               <div className="grid grid-cols-5 gap-1.5 pt-1 text-center">
-                {[
-                  { label: 'Dîmes', val: '20 000' },
-                  { label: 'Essen.', val: '32 000' },
-                  { label: 'Éparg.', val: '16 000' },
-                  { label: 'Invest.', val: '16 000' },
-                  { label: 'Loisirs', val: '16 000' },
-                ].map((item) => (
-                  <div key={item.label} className="bg-[#FAF7F0] border border-[#E5DEC9] rounded-lg py-1.5 px-1">
-                    <div className="text-[10px] text-[#5A6058] truncate">{item.label}</div>
-                    <div className="text-[11px] font-mono font-semibold text-[#171B18] tabular-nums">{item.val}</div>
+                {planEnvelopes.map((env) => (
+                  <div key={env.key} className="bg-[#FAF7F0] border border-[#E5DEC9] rounded-lg py-1.5 px-1">
+                    <div className="text-[10px] text-[#5A6058] truncate">{env.shortLabel}</div>
+                    <div className="text-[11px] font-mono font-semibold text-[#171B18] tabular-nums">
+                      {controlSampleAllocation[env.key].toLocaleString('fr-FR')}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -329,6 +346,19 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
           </p>
         </div>
       </section>
+
+      <RecoveryPlanCard
+        planConfig={allocationPlan}
+        activePlan={activePlan}
+        onUpdatePlan={(next) => {
+          onUpdateAllocationPlan(next);
+          showToast(
+            next.mode === 'recovery'
+              ? 'Plan de redressement mis à jour.'
+              : 'Modèle Classique (20 %) activé.',
+          );
+        }}
+      />
 
       {feedbackMsg && (
         <div
@@ -354,7 +384,7 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
             <div>
               <h2 className="text-lg font-bold text-[#171B18]">Saisie express d’un revenu</h2>
               <p className="text-xs text-[#5A6058]">
-                Les 20 % de dîmes sont prélevés sur le brut ; le reste est ventilé en 40 / 20 / 20 / 20.
+                {activePlan.dimePercent} % de dîmes sont prélevés sur le brut ; les {activePlan.restePercent} % restants sont ventilés en {activePlan.resteSplits.essentielles} / {activePlan.resteSplits.epargne} / {activePlan.resteSplits.investissement} / {activePlan.resteSplits.loisirs}.
               </p>
             </div>
             <button
@@ -489,7 +519,7 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                {ENVELOPES.map((env) => (
+                {planEnvelopes.map((env) => (
                   <div key={env.key} className="bg-white border border-[#E5DEC9] rounded-xl p-2.5">
                     <div className="text-[11px] font-medium text-[#5A6058] truncate">{env.shortLabel}</div>
                     <div className="text-sm font-bold font-mono tabular-nums text-[#171B18] mt-0.5">
@@ -593,7 +623,7 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
             <div className="space-y-2">
               <span className="block text-xs font-semibold text-[#171B18]">Enveloppe concernée</span>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                {ENVELOPES.map((env) => (
+                {planEnvelopes.map((env) => (
                   <button
                     key={env.key}
                     type="button"
@@ -640,7 +670,7 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {ENVELOPES.map((env) => {
+          {planEnvelopes.map((env) => {
             const sum = envelopeSummary[env.key];
             const progressWidth = Math.min(100, sum.usagePercent);
             const hasIncomes = incomes.length > 0;
@@ -671,7 +701,7 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
                         isDime ? 'text-[#9C6B21]' : 'text-[#5A6058]'
                       }`}
                     >
-                      {env.grossPercent} % brut
+                      {formatPercentFr(env.grossPercent)} % brut
                     </span>
                   </div>
 
@@ -920,7 +950,7 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
                 {item.kind === 'income' && (
                   <div className="pl-12 space-y-2">
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                      {ENVELOPES.map((env) => {
+                      {planEnvelopes.map((env) => {
                         const status = getIncomeEnvelopeStatus(item.income, env.key);
                         const isOverdue = env.key === 'dime' && isTitheOverdue(item.income, today);
                         const amt = item.income.allocation[env.key];

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MessageCircle, RotateCcw, Send, X } from 'lucide-react';
 import {
   formatFCFA,
+  getActivePlanDetails,
   getLocalTodayIso,
   summarizeEnvelopes,
   summarizeIncomeSources,
@@ -22,8 +23,8 @@ interface MatthieuChatbotProps {
 
 const STARTER_PROMPTS = [
   'Fais le point sur mes enveloppes et dîmes',
-  'Répartis 150 000 FCFA selon la règle AIRAIN',
-  'Comment combler mon écart mensuel ?',
+  'Répartis 150 000 FCFA selon mon plan actif',
+  'Explique-moi les 4 phases du plan de redressement',
   'Un principe biblique pour discipliner mes finances',
 ];
 
@@ -31,7 +32,7 @@ function createWelcomeMessage(): ChatMessage {
   return {
     id: 'matthieu-welcome',
     role: 'assistant',
-    text: 'Paix et grâce ! Je suis Matthieu, votre assistant d’intendance AIRAIN. Posez-moi une question sur votre répartition 20 / 32 / 16 / 16 / 16, vos dîmes, vos charges ou vos projets en FCFA.',
+    text: 'Paix et grâce ! Je suis Matthieu, votre assistant d’intendance AIRAIN. Posez-moi une question sur votre Plan de redressement (dîme 10 % non négociable, Phases 1 à 4), vos enveloppes, vos charges ou vos projets en FCFA.',
     timeLabel: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
   };
 }
@@ -60,12 +61,13 @@ export const MatthieuChatbot: React.FC<MatthieuChatbotProps> = ({ state }) => {
 
   const financialContext = useMemo(() => {
     const today = getLocalTodayIso();
+    const activePlan = getActivePlanDetails(state.profile.allocationPlan, today);
     const summary = summarizeEnvelopes(state.incomes, state.expenses, today);
     const totalGross = state.incomes.reduce((acc, i) => acc + i.amount, 0);
     const totalSpent = state.expenses.reduce((acc, e) => acc + e.amount, 0);
     const declaredMonthlyCharges = sumMonthlyCharges(state.profile.monthlyFixedCharges);
     const requiredMonthlyGross =
-      declaredMonthlyCharges > 0 ? Math.ceil(declaredMonthlyCharges / 0.32) : 0;
+      declaredMonthlyCharges > 0 ? Math.ceil(declaredMonthlyCharges / activePlan.essentialGrossRatio) : 0;
     const distinctMonths = new Set(state.incomes.map((i) => i.date.slice(0, 7)));
     const avgMonthlyGross =
       state.incomes.length > 0 ? Math.round(totalGross / Math.max(1, distinctMonths.size)) : 0;
@@ -76,6 +78,15 @@ export const MatthieuChatbot: React.FC<MatthieuChatbotProps> = ({ state }) => {
     return {
       ville: state.profile.city,
       situation: `${state.profile.maritalStatus}, ${state.profile.childrenCount} enfant(s)`,
+      planActif: {
+        mode: activePlan.mode,
+        libelle: activePlan.label,
+        formule: activePlan.formulaSummary,
+        dimePourcentBrut: activePlan.dimePercent,
+        moisPlan: activePlan.elapsedMonth,
+        repartitionRestePourcent: activePlan.resteSplits,
+        partEssentiellesSurBrutPourcent: Math.round(activePlan.essentialGrossRatio * 1000) / 10,
+      },
       totalRevenusBrutsFCFA: totalGross,
       totalDepensesSaisiesFCFA: totalSpent,
       nombreEntrees: state.incomes.length,

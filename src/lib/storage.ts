@@ -10,8 +10,16 @@ import {
   setDoc,
   where,
 } from 'firebase/firestore';
+import { getDefaultAllocationPlan } from './allocation';
 import { db, handleFirestoreError, OperationType } from './firebase';
-import { AirainState, ExpenseEntry, GrowthIdea, IncomeEntry, LivingProfile } from './types';
+import {
+  AirainState,
+  AllocationPlanConfig,
+  ExpenseEntry,
+  GrowthIdea,
+  IncomeEntry,
+  LivingProfile,
+} from './types';
 
 const STORAGE_KEY = 'airain_local_state_v1';
 
@@ -31,6 +39,7 @@ export const DEFAULT_PROFILE: LivingProfile = {
     impots: 0,
   },
   customSources: [],
+  allocationPlan: getDefaultAllocationPlan(),
   lastAnalysis: null,
 };
 
@@ -57,6 +66,12 @@ export function loadLocalState(): AirainState {
               ...DEFAULT_PROFILE.monthlyFixedCharges,
               ...(parsed.profile.monthlyFixedCharges ?? {}),
             },
+            allocationPlan: parsed.profile.allocationPlan
+              ? {
+                  ...getDefaultAllocationPlan(),
+                  ...parsed.profile.allocationPlan,
+                }
+              : getDefaultAllocationPlan(),
           }
         : DEFAULT_PROFILE,
       ideas: Array.isArray(parsed.ideas) ? parsed.ideas : [],
@@ -76,6 +91,18 @@ export function saveLocalState(state: AirainState): void {
 
 function sanitizeId(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `id_${Date.now()}`;
+}
+
+function sanitizeAllocationPlan(plan?: AllocationPlanConfig | null): AllocationPlanConfig {
+  const fallback = getDefaultAllocationPlan();
+  if (!plan) return fallback;
+  const mode = plan.mode === 'standard' ? 'standard' : 'recovery';
+  const recoveryStartDate = /^\d{4}-\d{2}-\d{2}$/.test(plan.recoveryStartDate || '')
+    ? plan.recoveryStartDate
+    : fallback.recoveryStartDate;
+  const validSelections = ['auto', 'phase_1', 'phase_2', 'phase_3', 'phase_4'];
+  const phaseSelection = validSelections.includes(plan.phaseSelection) ? plan.phaseSelection : 'auto';
+  return { mode, recoveryStartDate, phaseSelection };
 }
 
 export async function ensureUserDoc(uid: string, profile: LivingProfile, displayName?: string | null) {
@@ -104,6 +131,7 @@ export async function ensureUserDoc(uid: string, profile: LivingProfile, display
         .map((s) => s.trim().slice(0, 100))
         .filter(Boolean)
         .slice(0, 50),
+      allocationPlan: sanitizeAllocationPlan(profile.allocationPlan),
       updatedAt: serverTimestamp(),
       ...(snap.exists() ? {} : { createdAt: serverTimestamp() }),
     };
@@ -292,6 +320,9 @@ export async function fetchCloudStateAndMerge(
         housingType: data.housingType ?? localState.profile.housingType,
         monthlyFixedCharges: data.monthlyFixedCharges ?? localState.profile.monthlyFixedCharges,
         customSources: Array.from(mergedSourcesMap.values()).slice(0, 50),
+        allocationPlan: data.allocationPlan
+          ? sanitizeAllocationPlan(data.allocationPlan as AllocationPlanConfig)
+          : sanitizeAllocationPlan(localState.profile.allocationPlan),
       };
     }
   } catch (error) {

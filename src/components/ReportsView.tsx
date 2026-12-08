@@ -1,19 +1,20 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, Download } from 'lucide-react';
 import {
-  ENVELOPES,
   formatFCFA,
   formatShortFCFA,
+  getActivePlanDetails,
   summarizeEnvelopes,
   toLocalIsoDate,
 } from '../lib/allocation';
-import { ExpenseEntry, IncomeEntry } from '../lib/types';
+import { AllocationPlanConfig, ExpenseEntry, IncomeEntry } from '../lib/types';
 import { IncomeSourcesPanel } from './IncomeSourcesPanel';
 
 interface ReportsViewProps {
   incomes: IncomeEntry[];
   expenses: ExpenseEntry[];
   customSources?: string[];
+  allocationPlan?: AllocationPlanConfig;
   onAddCustomSource?: (label: string) => void;
   onRemoveCustomSource?: (label: string) => void;
 }
@@ -49,9 +50,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   incomes,
   expenses,
   customSources = [],
+  allocationPlan,
   onAddCustomSource,
   onRemoveCustomSource,
 }) => {
+  const planEnvelopes = useMemo(
+    () => getActivePlanDetails(allocationPlan).envelopes,
+    [allocationPlan],
+  );
   const [preset, setPreset] = useState<PeriodPreset>('month');
   const initialRange = useMemo(() => getPresetRange('month'), []);
   const [customStart, setCustomStart] = useState(initialRange.start);
@@ -95,12 +101,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const maxEnvelopeValue = useMemo(() => {
     let maxVal = 1;
-    for (const env of ENVELOPES) {
+    for (const env of planEnvelopes) {
       const s = summary[env.key];
       maxVal = Math.max(maxVal, s.allocated, s.spent);
     }
     return maxVal;
-  }, [summary]);
+  }, [summary, planEnvelopes]);
 
   // Agrégation chronologique des entrées irrégulières par date
   const timelineSeries = useMemo(() => {
@@ -120,10 +126,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const handleExportCsv = () => {
     const header = 'Enveloppe;Alloue_FCFA;Depense_FCFA;Ecart_FCFA;Utilisation_%\n';
-    const rows = ENVELOPES.map((env) => {
-      const s = summary[env.key];
-      return `${env.label};${s.allocated};${s.spent};${s.remaining};${s.usagePercent}%`;
-    }).join('\n');
+    const rows = planEnvelopes
+      .map((env) => {
+        const s = summary[env.key];
+        return `${env.label};${s.allocated};${s.spent};${s.remaining};${s.usagePercent}%`;
+      })
+      .join('\n');
     const bom = '\uFEFF';
     const blob = new Blob([bom + header + rows], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -265,7 +273,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
 
           <div className="space-y-3.5 pt-1">
-            {ENVELOPES.map((env) => {
+            {planEnvelopes.map((env) => {
               const s = summary[env.key];
               const allocPct = Math.round((s.allocated / maxEnvelopeValue) * 100);
               const spentPct = Math.round((s.spent / maxEnvelopeValue) * 100);
@@ -369,7 +377,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5DEC9] text-xs sm:text-sm">
-              {ENVELOPES.map((env) => {
+              {planEnvelopes.map((env) => {
                 const s = summary[env.key];
                 return (
                   <tr key={env.key}>
