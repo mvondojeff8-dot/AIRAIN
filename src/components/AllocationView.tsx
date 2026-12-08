@@ -140,6 +140,14 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
   const overdueTithes = envelopeSummary.dime.overdueCount;
   const overdueTitheAmount = envelopeSummary.dime.overdueAmount;
 
+  const effectiveSelectedSourceKey = useMemo(() => {
+    if (!selectedSourceKey) return null;
+    const stillExists = incomes.some(
+      (inc) => (inc.source.trim() || 'Autre').toLowerCase() === selectedSourceKey,
+    );
+    return stillExists ? selectedSourceKey : null;
+  }, [incomes, selectedSourceKey]);
+
   const combinedJournal = useMemo(() => {
     const items: Array<
       | {
@@ -166,7 +174,7 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
     if (journalFilter !== 'depenses') {
       for (const inc of incomes) {
         const sourceKey = (inc.source.trim() || 'Autre').toLowerCase();
-        if (selectedSourceKey && sourceKey !== selectedSourceKey) continue;
+        if (effectiveSelectedSourceKey && sourceKey !== effectiveSelectedSourceKey) continue;
         items.push({
           kind: 'income',
           id: inc.id,
@@ -182,7 +190,7 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
       }
     }
 
-    if (journalFilter !== 'revenus' && !selectedSourceKey) {
+    if (journalFilter !== 'revenus' && !effectiveSelectedSourceKey) {
       for (const exp of expenses) {
         const meta = planEnvelopes.find((e) => e.key === exp.envelope);
         items.push({
@@ -202,7 +210,7 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
       if (dateCmp !== 0) return dateCmp;
       return b.createdAtIso.localeCompare(a.createdAtIso);
     });
-  }, [incomes, expenses, journalFilter, selectedSourceKey, planEnvelopes]);
+  }, [incomes, expenses, journalFilter, effectiveSelectedSourceKey, planEnvelopes]);
 
   const showToast = (msg: string) => {
     setFeedbackMsg(msg);
@@ -823,7 +831,7 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
         incomes={incomes}
         customSources={customSources}
         subtitle="Classées de la source qui rapporte le plus à la moins élevée (touchez une source pour filtrer le journal)"
-        selectedSourceKey={selectedSourceKey}
+        selectedSourceKey={effectiveSelectedSourceKey}
         onSelectSource={(key) => {
           setSelectedSourceKey(key);
           if (key) setJournalFilter('revenus');
@@ -848,7 +856,7 @@ export const AllocationView: React.FC<AllocationViewProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-base font-bold text-[#171B18]">Journal des mouvements</h2>
-              {selectedSourceKey && (
+              {effectiveSelectedSourceKey && (
                 <button
                   type="button"
                   onClick={() => setSelectedSourceKey(null)}

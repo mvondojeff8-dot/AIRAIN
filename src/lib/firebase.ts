@@ -71,7 +71,26 @@ export async function testFirestoreConnection(): Promise<void> {
 }
 
 export async function signInWithGoogle() {
-  return signInWithPopup(auth, googleProvider);
+  try {
+    return await signInWithPopup(auth, googleProvider);
+  } catch (error) {
+    const code = (error as { code?: string })?.code ?? '';
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    if (code === 'auth/unauthorized-domain') {
+      throw new Error(
+        `Domaine non autorisé par Firebase (${host || 'ce domaine'}). Ajoutez « ${host || 'votre domaine'} » dans Firebase Console > Authentication > Settings > Authorized domains, ou utilisez le mode local ci-dessous.`,
+      );
+    }
+    if (code === 'auth/popup-blocked') {
+      throw new Error(
+        'La fenêtre de connexion Google a été bloquée par votre navigateur. Autorisez les pop-ups pour ce site puis réessayez.',
+      );
+    }
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      throw new Error('Connexion Google annulée avant la fin.');
+    }
+    throw error;
+  }
 }
 
 export async function signOutGoogle() {

@@ -205,9 +205,9 @@ export const LivingStandardView: React.FC<LivingStandardViewProps> = ({
 
         <div className="lg:col-span-5 bg-white border border-[#E5DEC9] rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div className="space-y-2">
-            <h2 className="text-base font-bold text-[#171B18]">Analyse IA sourcée &amp; datée</h2>
+            <h2 className="text-base font-bold text-[#171B18]">Diagnostic IA du niveau de vie</h2>
             <p className="text-xs text-[#5A6058] leading-relaxed">
-              L’assistant recherche des repères économiques publics datés au Cameroun et propose des leviers concrets pour combler votre écart de croissance, sans jamais inventer de statistique.
+              L’assistant analyse vos charges et vos revenus déclarés au Cameroun et propose des leviers concrets pour combler votre écart de croissance, sans jamais inventer de statistique.
             </p>
           </div>
 
@@ -221,7 +221,7 @@ export const LivingStandardView: React.FC<LivingStandardViewProps> = ({
               {isAnalyzing ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Recherche &amp; analyse en cours...
+                  Analyse en cours...
                 </>
               ) : (
                 <>

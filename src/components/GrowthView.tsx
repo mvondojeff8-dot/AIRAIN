@@ -433,7 +433,7 @@ export const GrowthView: React.FC<GrowthViewProps> = ({
                   {selectedIdea.trainingLinks.length > 0 && (
                     <div className="space-y-2">
                       <h3 className="text-sm font-bold text-[#171B18]">
-                        Portails de formation vérifiés (catalogue validé &amp; recherche web)
+                        Portails de formation vérifiés (catalogue validé)
                       </h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {selectedIdea.trainingLinks.map((link, idx) => (
@@ -535,7 +535,8 @@ export const GrowthView: React.FC<GrowthViewProps> = ({
                   />
                   <button
                     type="submit"
-                    className="min-h-[44px] px-4 rounded-xl bg-[#171B18] text-white text-xs font-semibold hover:bg-[#2A302C] whitespace-nowrap"
+                    disabled={!newTaskText.trim()}
+                    className="min-h-[44px] px-4 rounded-xl bg-[#171B18] text-white text-xs font-semibold hover:bg-[#2A302C] disabled:opacity-40 transition-colors whitespace-nowrap"
                   >
                     Ajouter
                   </button>

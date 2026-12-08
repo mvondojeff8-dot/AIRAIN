@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { BarChart3, Cloud, Compass, HardDrive, TrendingUp, Wallet } from 'lucide-react';
 import { AfricanMotifRule, AirainLogo } from './components/AirainLogo';
@@ -24,6 +24,7 @@ import {
   testFirestoreConnection,
 } from './lib/firebase';
 import {
+  DEFAULT_PROFILE,
   deleteExpenseFromCloud,
   deleteIdeaFromCloud,
   deleteIncomeFromCloud,
@@ -73,6 +74,15 @@ export default function App() {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [storageModalOpen, setStorageModalOpen] = useState(false);
+  const profileSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (profileSyncTimerRef.current) {
+        clearTimeout(profileSyncTimerRef.current);
+      }
+    };
+  }, []);
 
   // Persistance locale systématique à chaque changement
   useEffect(() => {
@@ -192,26 +202,26 @@ export default function App() {
   };
 
   const handleToggleIncomeEnvelopeStatus = (incomeId: string, envelope: EnvelopeKey) => {
-    let updatedEntry: IncomeEntry | null = null;
+    const target = state.incomes.find((inc) => inc.id === incomeId);
+    if (!target) return;
+
+    const current = getIncomeEnvelopeStatus(target, envelope);
+    const nextStatus: EnvelopeExecutionStatus = current === 'effectue' ? 'en_attente' : 'effectue';
+    const baseStatuses = target.envelopeStatuses ?? createDefaultEnvelopeStatuses();
+    const updatedEntry: IncomeEntry = {
+      ...target,
+      envelopeStatuses: {
+        ...baseStatuses,
+        [envelope]: nextStatus,
+      },
+    };
+
     setState((prev) => ({
       ...prev,
-      incomes: prev.incomes.map((inc) => {
-        if (inc.id !== incomeId) return inc;
-        const current = getIncomeEnvelopeStatus(inc, envelope);
-        const nextStatus: EnvelopeExecutionStatus = current === 'effectue' ? 'en_attente' : 'effectue';
-        const baseStatuses = inc.envelopeStatuses ?? createDefaultEnvelopeStatuses();
-        updatedEntry = {
-          ...inc,
-          envelopeStatuses: {
-            ...baseStatuses,
-            [envelope]: nextStatus,
-          },
-        };
-        return updatedEntry;
-      }),
+      incomes: prev.incomes.map((inc) => (inc.id === incomeId ? updatedEntry : inc)),
     }));
 
-    if (user && updatedEntry) {
+    if (user) {
       syncIncomeToCloud(user.uid, updatedEntry, state.profile, user.displayName).catch((err) =>
         setSyncError(err instanceof Error ? err.message : 'Erreur mise à jour état.'),
       );
@@ -220,22 +230,26 @@ export default function App() {
 
   const handleSetAllEnvelopeStatus = (envelope: EnvelopeKey, nextStatus: EnvelopeExecutionStatus) => {
     const changedEntries: IncomeEntry[] = [];
+    const nextIncomes = state.incomes.map((inc) => {
+      const current = getIncomeEnvelopeStatus(inc, envelope);
+      if (current === nextStatus) return inc;
+      const baseStatuses = inc.envelopeStatuses ?? createDefaultEnvelopeStatuses();
+      const updated: IncomeEntry = {
+        ...inc,
+        envelopeStatuses: {
+          ...baseStatuses,
+          [envelope]: nextStatus,
+        },
+      };
+      changedEntries.push(updated);
+      return updated;
+    });
+
+    if (changedEntries.length === 0) return;
+
     setState((prev) => ({
       ...prev,
-      incomes: prev.incomes.map((inc) => {
-        const current = getIncomeEnvelopeStatus(inc, envelope);
-        if (current === nextStatus) return inc;
-        const baseStatuses = inc.envelopeStatuses ?? createDefaultEnvelopeStatuses();
-        const updated: IncomeEntry = {
-          ...inc,
-          envelopeStatuses: {
-            ...baseStatuses,
-            [envelope]: nextStatus,
-          },
-        };
-        changedEntries.push(updated);
-        return updated;
-      }),
+      incomes: nextIncomes,
     }));
 
     if (user) {
@@ -304,17 +318,34 @@ export default function App() {
       profile: nextProfile,
     }));
     if (user) {
-      ensureUserDoc(user.uid, nextProfile, user.displayName).catch((err) =>
-        setSyncError(err instanceof Error ? err.message : 'Erreur sync profil.'),
-      );
+      if (profileSyncTimerRef.current) {
+        clearTimeout(profileSyncTimerRef.current);
+      }
+      profileSyncTimerRef.current = setTimeout(() => {
+        ensureUserDoc(user.uid, nextProfile, user.displayName).catch((err) =>
+          setSyncError(err instanceof Error ? err.message : 'Erreur sync profil.'),
+        );
+      }, 800);
     }
   };
 
   const handleUpdateAllocationPlan = (nextPlan: AllocationPlanConfig) => {
-    handleUpdateProfile({
+    const updatedProfile: LivingProfile = {
       ...state.profile,
       allocationPlan: nextPlan,
-    });
+    };
+    setState((prev) => ({
+      ...prev,
+      profile: updatedProfile,
+    }));
+    if (user) {
+      if (profileSyncTimerRef.current) {
+        clearTimeout(profileSyncTimerRef.current);
+      }
+      ensureUserDoc(user.uid, updatedProfile, user.displayName).catch((err) =>
+        setSyncError(err instanceof Error ? err.message : 'Erreur sync plan de redressement.'),
+      );
+    }
   };
 
   const handleAddCustomSource = (rawLabel: string) => {
@@ -411,9 +442,30 @@ export default function App() {
   };
 
   const handleImportState = (imported: AirainState) => {
-    setState(imported);
+    const normalized: AirainState = {
+      incomes: Array.isArray(imported.incomes) ? imported.incomes : [],
+      expenses: Array.isArray(imported.expenses) ? imported.expenses : [],
+      profile: imported.profile
+        ? {
+            ...DEFAULT_PROFILE,
+            ...imported.profile,
+            monthlyFixedCharges: {
+              ...DEFAULT_PROFILE.monthlyFixedCharges,
+              ...(imported.profile.monthlyFixedCharges ?? {}),
+            },
+            allocationPlan: imported.profile.allocationPlan
+              ? {
+                  ...getDefaultAllocationPlan(),
+                  ...imported.profile.allocationPlan,
+                }
+              : getDefaultAllocationPlan(),
+          }
+        : DEFAULT_PROFILE,
+      ideas: Array.isArray(imported.ideas) ? imported.ideas : [],
+    };
+    setState(normalized);
     if (user) {
-      fetchCloudStateAndMerge(user.uid, imported, user.displayName)
+      fetchCloudStateAndMerge(user.uid, normalized, user.displayName)
         .then((merged) => setState(merged))
         .catch((err) =>
           setSyncError(err instanceof Error ? err.message : 'Erreur sync import.'),

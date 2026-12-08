@@ -22,7 +22,7 @@ function inferProviderFromKey(apiKey: string, customModel?: string): OpenSourceP
       providerName: 'Groq (Open-Source Inference)',
       baseUrl: 'https://api.groq.com/openai/v1',
       apiKey,
-      model: customModel || 'llama-3.3-70b-versatile',
+      model: customModel || 'openai/gpt-oss-120b',
       requiresKey: true,
     };
   }
@@ -93,7 +93,7 @@ function getConfiguredOpenSourceProviders(): OpenSourceProviderConfig[] {
       providerName: 'Groq (Open-Source Inference)',
       baseUrl: 'https://api.groq.com/openai/v1',
       apiKey: groqKey,
-      model: customModel || 'llama-3.3-70b-versatile',
+      model: customModel || 'openai/gpt-oss-120b',
       requiresKey: true,
     });
   }
